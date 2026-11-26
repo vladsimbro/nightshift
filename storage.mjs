@@ -1,4 +1,4 @@
-import {monthDefaults, parseDate, validDay} from './domain.mjs'
+import {MIN_MANUAL_HOURS, monthDefaults, parseDate, validDay} from './domain.mjs'
 
 export const STORAGE_KEY = 'nightshift.data.v2'
 export const BACKUP_LIMIT = 5_000_000
@@ -128,7 +128,7 @@ const monthFields = {
   average: [MONEY_MAX, true],
   vacDays: [31, true],
   deduct: [MONEY_MAX, false],
-  manualHours: [744, true],
+  manualHours: [744, true, MIN_MANUAL_HOURS],
   overtimeHours: [744, false],
   overtimeRate: [10, false],
   additions: [MONEY_MAX, false],
@@ -139,8 +139,8 @@ const monthFields = {
 function validMonth(value) {
   return isRecord(value) && Object.entries(value).every(([key, amount]) => {
     if (!Object.hasOwn(monthFields, key)) return false
-    const [max, nullable] = monthFields[key]
-    return amount === null ? nullable : validAmount(amount, max)
+    const [max, nullable, min = 0] = monthFields[key]
+    return amount === null ? nullable : validAmount(amount, max, amount === 0 ? 0 : min)
   })
 }
 

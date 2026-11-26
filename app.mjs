@@ -210,7 +210,7 @@ function tick() {
 function monthNav() {
   return `<div class="calendar-nav" aria-label="Навигация по месяцам">
     ${button('', `data-action="prev-month" aria-label="Предыдущий месяц" ${view <= month(MIN_DAY) ? 'disabled' : ''}`, 'icon-button secondary', 'chevron-left')}
-    ${button(monthTitle(view), 'data-action="pick-month" aria-label="Выбрать месяц и год"', 'secondary', 'calendar-days')}
+    ${button(monthTitle(view), `data-action="pick-month" aria-label="${monthTitle(view)} · Выбрать месяц и год"`, 'secondary', 'calendar-days')}
     ${button('', `data-action="next-month" aria-label="Следующий месяц" ${view >= month(MAX_DAY) ? 'disabled' : ''}`, 'icon-button secondary', 'chevron-right')}
     ${button('Сегодня', 'data-action="today"', 'quiet')}
   </div>`;
@@ -226,7 +226,7 @@ function calendarGrid() {
     if (day < MIN_DAY || day > MAX_DAY) return '<span aria-hidden="true"></span>';
     const info = dayInfo(day, data);
     return `<button type="button" class="calendar-day${month(day) !== view ? ' outside' : ''}" data-day="${day}" data-tone="${info.status}"
-      aria-pressed="${day === selected}" ${day === date ? 'aria-current="date"' : ''} aria-label="${shortDate.format(day)}, ${dayLabels[info.status]}"
+      aria-pressed="${day === selected}" ${day === date ? 'aria-current="date"' : ''} aria-description="${shortDate.format(day)}, ${dayLabels[info.status]}"
       tabindex="${day === selected ? 0 : -1}"><span class="day-number">${new Date(day).getUTCDate()}</span><span class="day-label">${calendarLabel[info.status]}</span></button>`;
   }).join('');
   return `<div class="calendar-week" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => `<span>${day}</span>`).join('')}</div>
@@ -373,7 +373,7 @@ function renderAnalytics() {
   const future = payroll(next, data);
   const nav = `<div class="calendar-nav">
     ${button('', `data-action="year-prev" aria-label="Предыдущий год" ${year <= 1900 ? 'disabled' : ''}`, 'icon-button secondary', 'chevron-left')}
-    ${button(String(year), 'data-action="pick-year" aria-label="Выбрать год"')}
+    ${button(String(year), `data-action="pick-year" aria-label="${year} · Выбрать год"`)}
     ${button('', `data-action="year-next" aria-label="Следующий год" ${year >= 2200 ? 'disabled' : ''}`, 'icon-button secondary', 'chevron-right')}
     </div>`;
   $('analytics-content').innerHTML = pageHeader('Аналитика', 'Сравнение графика и начислений по месяцам.', nav) +

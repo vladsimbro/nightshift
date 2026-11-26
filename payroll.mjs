@@ -2,6 +2,7 @@ import {DAY, federalHoliday, iso, month, monthKey, moveMonth, productionHours} f
 import {PAID_HOURS, coveringUnion, monthStats, normalizeVacations, planned} from './schedule.mjs'
 
 export const TAX_RATE = 13
+export const MIN_MANUAL_HOURS = 0.01
 
 export const monthDefaults = Object.freeze({
   bonus: 0,
@@ -41,13 +42,18 @@ export function payroll(day, data, now = Date.now(), vacations) {
     production: () => productionHours(day),
     manual: () => settings.manualHours,
   }[data.normMethod]()
-  const rate = normHours > 0 ? data.salary / normHours : null
-  const base = baseSalary(data.salary, stats.planned, stats.missed, rate)
   const nightHours = stats.count * data.nightHours
   const days = settings.vacDays ?? stats.paidVacationDays
   const missingVacationBasis = days > 0 && settings.average === null && settings.vacPay === null
-  const missingHoursBasis = rate === null
   const vacation = settings.vacPay ?? (days === 0 ? 0 : settings.average === null ? null : settings.average / 29.3 * days)
+  const proposedRate = Number.isFinite(normHours) && normHours >= MIN_MANUAL_HOURS ? data.salary / normHours : null
+  const hourlyUnits = nightHours * data.nightRate / 100 + stats.extra * PAID_HOURS + settings.overtimeHours * settings.overtimeRate
+  const fixedAccrual = data.salary + settings.bonus + settings.holidayPay + settings.additions + (vacation ?? 0)
+  const maximumAccrual = fixedAccrual + (proposedRate ?? 0) * hourlyUnits
+  // Reserve one kopeck per line for rounding before summing.
+  const rate = Number.isFinite(proposedRate) && Number.isSafeInteger(cents(maximumAccrual) + 8) ? proposedRate : null
+  const base = baseSalary(data.salary, stats.planned, stats.missed, rate)
+  const missingHoursBasis = rate === null
   const vacationPay = vacation === null ? null : roundMoney(vacation)
   const basePay = base === null ? null : roundMoney(base)
   const nightPay = rate === null ? null : roundMoney(rate * nightHours * data.nightRate / 100)
@@ -61,7 +67,7 @@ export function payroll(day, data, now = Date.now(), vacations) {
   const deduct = roundMoney(settings.deduct)
   const grossCents = [basePay, premium, nightPay, vacationPay, holidayPay, additions, overtimePay, extraShiftPay]
     .reduce((sum, amount) => sum + cents(amount ?? 0), 0)
-  const taxCents = Math.round(grossCents * TAX_RATE / 100)
+  const taxCents = Math.floor(grossCents / 100) * TAX_RATE + Math.round(grossCents % 100 * TAX_RATE / 100)
   const withoutVacation = baseSalary(data.salary, stats.planned, stats.missed - stats.vacationMissed, rate)
   return {
     ...stats, day: month(day), planHours, rate, normHours,

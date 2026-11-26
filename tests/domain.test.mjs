@@ -271,6 +271,34 @@ test('missing hours assumptions flag partial totals rather than inventing a rate
   assert.equal(pay.incomplete, true)
 })
 
+test('manual norms below a hundredth of an hour and unsafe totals do not overflow the forecast', () => {
+  const data = defaultData()
+  data.normMethod = 'manual'
+  data.salary = 100_000_000
+  data.months['2026-11'] = {manualHours: 1e-300}
+  const incomplete = payroll(november, data)
+  assert.equal(incomplete.rate, null)
+  assert.equal(incomplete.missingHoursBasis, true)
+  assert.ok(Number.isFinite(incomplete.net))
+  assert.throws(() => exportData(data))
+  data.months['2026-11'].manualHours = Infinity
+  assert.equal(payroll(november, data).rate, null)
+  data.months['2026-11'].manualHours = 0
+  assert.equal(payroll(november, data).rate, null)
+  assert.doesNotThrow(() => exportData(data))
+  data.months['2026-11'].manualHours = 0.01
+  assert.equal(payroll(november, data).rate, 10_000_000_000)
+  const allRest = Array.from({length: 30}, (_, index) => november + index * DAY).filter(date => !planned(date))
+  data.overrides = Object.fromEntries(allRest.map(date => [iso(date), 'extra']))
+  data.nightRate = 1000
+  data.nightHours = 8
+  Object.assign(data.months['2026-11'], {overtimeHours: 744, overtimeRate: 10})
+  const unsafe = payroll(november, data)
+  assert.equal(unsafe.rate, null)
+  assert.equal(unsafe.incomplete, true)
+  assert.ok(Number.isFinite(unsafe.net))
+})
+
 test('vacation pay uses entered earnings or actual override, absent history stays unknown', () => {
   const data = defaultData()
   data.salary = 200_000
